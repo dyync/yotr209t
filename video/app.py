@@ -48,46 +48,24 @@ current_pipeline = None
 # image
 current_model = None
 # image
-def load_model(model_id, device, dtype):
-    """Load the Stable Diffusion XL model with DALL-E 3 LoRA weights"""
-    global current_model
+def load_model(model_id, device="cuda", dtype=torch.float16):
     try:
-        print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [START] [load_model] trying to load model...')
+        global current_model
+        print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [START] [load_model] trying to load model: {model_id}')
         
-        if current_model is not None:
-            print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [load_model] Model already loaded, reusing...')
-            return
-        
-        # Check if CUDA is available
-        if not torch.cuda.is_available():
-            raise RuntimeError("CUDA is not available. This demo requires GPU.")
-        
-        # Load base model
+        # Load the base model only (no LoRA adapters, avoids PEFT requirement)
         current_model = StableDiffusionXLPipeline.from_pretrained(
-            "fluently/Fluently-XL-Final",
-            torch_dtype=torch.float16,
-            use_safetensors=True,
+            model_id,
+            torch_dtype=dtype,
+            use_safetensors=True
         )
-        
-        # Set scheduler
-        current_model.scheduler = EulerAncestralDiscreteScheduler.from_config(current_model.scheduler.config)
-        
-        # Load LoRA weights (this doesn't require PEFT)
-        current_model.load_lora_weights(
-            "ehristoforu/dalle-3-xl-v2", 
-            weight_name="dalle-3-xl-lora-v2.safetensors", 
-            adapter_name="dalle"
-        )
-        current_model.set_adapters("dalle")
-        
-        # Move to GPU
-        current_model.to("cuda")
-        
+
+        # Move to the specified device
+        current_model.to(device)
+    
         print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [START] [load_model] [success] Model loaded!')
-        
     except Exception as e:
         print(f'[{datetime.now().strftime("%Y-%m-%d %H:%M:%S")}] [START] [load_model] [error] Failed to load model: {e}')
-        current_model = None
         raise
 # image
 def generate_image(
